@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Enter today's PM2.5 or AQI reading and get a personal go / no-go plan for the air you are about to breathe.">
+<title>Breathe Check: Urban Air Quality Assistant</title>
+<style>
+  :root{--bg:#f3f6f4;--ink:#14231c;--muted:#475a50;--card:#fff;--line:#c4d1ca;--accent:#0b5d46;--accent-ink:#fff;--focus:#0b3d91;color-scheme:light}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1a15;--ink:#e8f2ec;--muted:#a9bdb2;--card:#17261f;--line:#2f453a;--accent:#7fd8b4;--accent-ink:#06261a;--focus:#9cc2ff;color-scheme:dark}}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font:1.0625rem/1.55 Georgia,"Times New Roman",serif;padding:env(safe-area-inset-top,0) 1rem 2rem}
+  main{max-width:42rem;margin:0 auto;padding-top:1.5rem}
+  h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin:0 0 .5rem;letter-spacing:-.02em}
+  .lede{color:var(--muted);margin:0 0 1.5rem;max-width:36rem}
+  form,.result{background:var(--card);border:1px solid var(--line);border-radius:.75rem;padding:1.25rem}
+  .row{margin-bottom:1rem}
+  label,legend{display:block;font-weight:700;margin-bottom:.35rem;padding:0}
+  fieldset{border:0;margin:0 0 1rem;padding:0}
+  .seg{display:flex;gap:1rem}
+  .seg label{font-weight:400;display:flex;align-items:center;gap:.4rem;margin:0}
+  input[type=number],select{width:100%;font:inherit;padding:.65rem .75rem;border:2px solid var(--line);border-radius:.5rem;background:var(--bg);color:var(--ink);min-height:2.75rem}
+  input[type=radio]{width:1.25rem;height:1.25rem;accent-color:var(--accent)}
+  .hint{color:var(--muted);font-size:.9rem;margin:.3rem 0 0}
+  .err{color:#b3261e;font-weight:700;margin:.4rem 0 0}
+  @media (prefers-color-scheme: dark){.err{color:#ff9a92}}
+  button{font:inherit;font-weight:700;background:var(--accent);color:var(--accent-ink);border:0;border-radius:.5rem;padding:.8rem 1.4rem;min-height:2.75rem;cursor:pointer}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .result{margin-top:1.25rem;border-left-width:.6rem}
+  .result:empty{display:none}
+  .result h2{margin:0;font-size:1.9rem;line-height:1.15}
+  .meta{margin:.25rem 0 1rem;font-weight:700}
+  .result ul{padding-left:1.2rem;margin:.5rem 0}
+  .result h3{margin:1rem 0 .25rem;font-size:1.05rem}
+  footer{margin-top:1.5rem;color:var(--muted);font-size:.9rem}
+  .chk{font-weight:400;display:flex;gap:.5rem;align-items:center}
+  .chk input{width:1.25rem;height:1.25rem;accent-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;margin:.5rem 0;font-size:.95rem}
+  caption{text-align:left;font-weight:700;padding-bottom:.35rem}
+  th,td{text-align:left;padding:.35rem .5rem;border-bottom:1px solid var(--line)}
+  .tbl{overflow-x:auto}
+  .skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:var(--card);padding:.5rem;z-index:5}
+</style>
+</head>
+<body>
+<a class="skip" href="#form">Skip to the form</a>
+<main>
+  <h1>Breathe Check</h1>
+  <p class="lede">A personal air guardian for city residents, with extra care for children, older adults, pregnancy and lung or heart conditions. Enter the reading and your plan. Get a clear decision, the best time to go out and what you will breathe in.</p>
+
+  <form id="form" novalidate aria-describedby="disclaimer">
+    <fieldset>
+      <legend>What reading do you have?</legend>
+      <div class="seg">
+        <label><input type="radio" name="kind" value="pm25" checked> PM2.5 (µg/m³)</label>
+        <label><input type="radio" name="kind" value="aqi"> AQI</label>
+      </div>
+    </fieldset>
+    <div class="row">
+      <label for="value">Reading</label>
+      <input id="value" type="number" inputmode="decimal" min="0" step="any" required aria-describedby="valhint valerr" placeholder="e.g. 62">
+      <p class="hint" id="valhint">Find it on your city's pollution board app, a monitor, or a local AQI website.</p>
+      <p class="err" id="valerr" role="alert"></p>
+    </div>
+    <div class="row">
+      <label for="hour">Current time</label>
+      <select id="hour"></select>
+    </div>
+    <div class="row">
+      <label for="profile">Who is going out?</label>
+      <select id="profile"></select>
+    </div>
+    <div class="row">
+      <label for="activity">What is the plan?</label>
+      <select id="activity"></select>
+    </div>
+    <div class="row">
+      <label for="minutes">Minutes outside</label>
+      <input id="minutes" type="number" inputmode="numeric" min="5" max="480" step="5" value="30" required>
+    </div>
+    <div class="row">
+      <label class="chk"><input type="checkbox" id="symptoms"> I have a cough, wheeze or breathlessness today</label>
+    </div>
+    <button type="submit">Make my plan</button>
+  </form>
+
+  <section class="result" id="result" aria-live="polite" tabindex="-1"></section>
+
+  <footer id="disclaimer">General guidance based on US EPA AQI categories. It is not medical advice. If you have a health condition, follow your doctor's plan.</footer>
+</main>
+<script src="aqi.js"></script>
+<script>
+(function () {
+  'use strict';
+  var AQ = window.AirQuality;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function fill(select, map) {
+    Object.keys(map).forEach(function (k) {
+      var o = document.createElement('option');
+      o.value = k; o.textContent = map[k].label;
+      select.appendChild(o);
+    });
+  }
+  fill($('profile'), AQ.PROFILES);
+  fill($('activity'), AQ.ACTIVITIES);
+
+  function el(tag, text) {
+    var n = document.createElement(tag);
+    n.textContent = text; // textContent only, never innerHTML
+    return n;
+  }
+
+  var now = new Date().getHours();
+  for (var h = 0; h < 24; h++) {
+    var o = document.createElement('option');
+    o.value = h; o.textContent = String(h).padStart(2, '0') + ':00';
+    if (h === now) o.selected = true;
+    $('hour').appendChild(o);
+  }
+
+  function pad(h) { return String(h).padStart(2, '0') + ':00'; }
+
+  function forecastTable(rows) {
+    var wrap = document.createElement('div'); wrap.className = 'tbl';
+    var t = document.createElement('table');
+    t.appendChild(el('caption', 'Estimated air over the next 12 hours (typical daily pattern)'));
+    var head = document.createElement('tr');
+    ['Time', 'PM2.5 (µg/m³)', 'AQI', 'Category'].forEach(function (c) {
+      var th = el('th', c); th.scope = 'col'; head.appendChild(th);
+    });
+    t.appendChild(head);
+    rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      [pad(r.hour), r.pm25, r.aqi, AQ.categoryFor(r.aqi).name].forEach(function (c) {
+        tr.appendChild(el('td', String(c)));
+      });
+      t.appendChild(tr);
+    });
+    wrap.appendChild(t);
+    return wrap;
+  }
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('valerr'), out = $('result');
+    err.textContent = '';
+    var raw = $('value').value.trim();
+    var input = {
+      kind: document.querySelector('input[name=kind]:checked').value,
+      value: raw === '' ? NaN : Number(raw),
+      hour: Number($('hour').value),
+      profile: $('profile').value,
+      activity: $('activity').value,
+      minutes: Number($('minutes').value),
+      symptoms: $('symptoms').checked
+    };
+    var r;
+    try {
+      r = AQ.plan(input);
+    } catch (ex) {
+      err.textContent = ex.message + '.';
+      $('value').setAttribute('aria-invalid', 'true');
+      $('value').focus();
+      return;
+    }
+    $('value').removeAttribute('aria-invalid');
+
+    out.replaceChildren();
+    out.style.borderLeftColor = r.advice.category.color;
+    out.appendChild(el('h2', r.advice.verdict));
+    out.appendChild(el('p', 'AQI ' + r.aqi + ': ' + r.advice.category.name + ' (risk ' + r.advice.risk + ' of 5)')).className = 'meta';
+    out.appendChild(el('h3', 'What to do'));
+    var ul = document.createElement('ul');
+    r.advice.actions.forEach(function (a) { ul.appendChild(el('li', a)); });
+    out.appendChild(ul);
+    out.appendChild(el('h3', 'Mask'));
+    out.appendChild(el('p', r.advice.mask));
+    out.appendChild(el('h3', 'What you would breathe in'));
+    out.appendChild(el('p', 'About ' + r.exposure.doseUg + ' µg of PM2.5 over ' + input.minutes + ' minutes. The air is ' + r.exposure.timesWho + 'x the WHO 24-hour guideline of 15 µg/m³.'));
+    out.appendChild(el('h3', 'Best and worst time today'));
+    out.appendChild(el('p', 'Cleanest: about ' + pad(r.best.hour) + ' (AQI ' + r.best.aqi + '). Worst: about ' + pad(r.worst.hour) + ' (AQI ' + r.worst.aqi + ').'));
+    out.appendChild(forecastTable(r.forecast.slice(0, 12)));
+    out.focus();
+  });
+})();
+</script>
+</body>
+</html>
